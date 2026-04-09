@@ -15,7 +15,7 @@ The goal is not just to deploy an application, but to understand how systems beh
 - Running containerized workloads on Kubernetes (AKS)
 - Provisioning infrastructure using Terraform
 - Building CI/CD pipelines for automated delivery
-- Understanding system tradeoffs, failures, and operational behavior
+- Understanding system tradeoffs, failures, and operational behavior 
 
 ---
 
@@ -128,3 +128,54 @@ Persistence is handled outside the cluster.
 ---
 
 ## 📁 Repository Structure
+order-platform/
+├── services/
+│ ├── order-api/
+│ └── order-worker/
+├── infra/
+│ └── terraform/
+├── k8s/
+├── pipelines/
+├── docs/
+└── README.md
+
+
+---
+
+## 🚀 Current Status
+
+- Repository created  
+- Project defined and structured  
+- Architecture documented  
+- Public build started  
+
+---
+
+## 🧩 Next Steps
+
+- Build API and worker services  
+- Implement basic order flow  
+- Containerize services with Docker  
+- Provision infrastructure with Terraform  
+- Deploy to AKS  
+- Set up CI/CD pipelines  
+
+---
+
+## 📌 Notes
+
+This project is being built in public as an engineering journal.
+
+The focus is not just on successful outcomes, but also on:
+- design decisions  
+- tradeoffs  
+- implementation challenges  
+- debugging and operational insights  
+
+---
+
+## 🤝 Follow Along
+
+Updates and progress will be shared as the system evolves.
+
+
