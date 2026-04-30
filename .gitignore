@@ -144,12 +144,6 @@ vite.config.ts.timestamp-*
 .vite/
 
 
-# Common OS and IDE files
-.DS_Store
-.idea/
-.vscode/
-*.swp
-*.bak
 
 # Packaged charts (generated via 'helm package')
 *.tgz
