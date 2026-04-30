@@ -1,0 +1,13 @@
+services:
+  order-api:
+    build: ./services/order-api
+    ports:
+      - "3000:3000"
+    env_file: .env
+     
+  order-worker:
+    build: ./services/order-worker
+    env_file: .env
+    ports:
+      - "4000:4000"
+
