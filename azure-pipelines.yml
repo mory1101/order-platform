@@ -1,0 +1,104 @@
+trigger:
+- main
+
+resources:
+- repo: self
+
+variables:
+  dockerRegistryServiceConnection: '71372df5-200b-4662-99d6-b240876fb7a7'
+
+  apiImageRepository: 'order-api'
+  workerImageRepository: 'order-worker'
+  containerRegistry: 'ademoyero-e0ephhapgphrh3av.azurecr.io'
+
+  apiDockerfilePath: '$(Build.SourcesDirectory)/services/order-api/Dockerfile'
+  workerDockerfilePath: '$(Build.SourcesDirectory)/services/order-worker/Dockerfile'
+
+  tag: '$(Build.BuildId)'
+
+  resourceGroup: 'myResourceGroup'
+  aksName: 'myAKSCluster'
+  ACR_ID: '/subscriptions/7cba8aec-c20e-4615-bc2d-156398b046ea/resourceGroups/service/providers/Microsoft.ContainerRegistry/registries/ademoyero'
+
+  vmImageName: 'ubuntu-latest'
+
+stages:
+- stage: Build
+  displayName: Build and push stage
+  jobs:
+  - job: Build
+    displayName: Build
+    pool:
+      vmImage: $(vmImageName)
+    steps:
+    - task: Docker@2
+      displayName: Build and push API image
+      inputs:
+        command: buildAndPush
+        repository: $(apiImageRepository)
+        dockerfile: $(apiDockerfilePath)
+        containerRegistry: $(dockerRegistryServiceConnection)
+        tags: |
+          $(tag)
+
+    - task: Docker@2
+      displayName: Build and push Worker image
+      inputs:
+        command: buildAndPush
+        repository: $(workerImageRepository)
+        dockerfile: $(workerDockerfilePath)
+        containerRegistry: $(dockerRegistryServiceConnection)
+        tags: |
+          $(tag)
+
+- stage: Deploy
+  displayName: Deploy to AKS
+  dependsOn: Build
+  jobs:
+  - job: Deploy
+    displayName: Deploy
+    pool:
+      vmImage: $(vmImageName)
+    steps:
+    - task: AzureCLI@2
+      displayName: Grant kubelet ACR pull access
+      inputs:
+        azureSubscription: 'Azure subscription 1(7cba8aec-c20e-4615-bc2d-156398b046ea)'
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          KUBELET_OBJECT_ID=$(az aks show \
+            --resource-group $(resourceGroup) \
+            --name $(aksName) \
+            --query identityProfile.kubeletidentity.objectId \
+            -o tsv)
+
+          az role assignment create \
+            --assignee-object-id $KUBELET_OBJECT_ID \
+            --assignee-principal-type ServicePrincipal \
+            --role "Container Registry Repository Reader" \
+            --scope "$(ACR_ID)" || true
+
+    - task: HelmInstaller@1
+      displayName: Install Helm
+      inputs:
+        helmVersionToInstall: 'latest'
+
+    - task: HelmDeploy@1
+      displayName: Helm upgrade inventorymode
+      inputs:
+        connectionType: 'Azure Resource Manager'
+        azureSubscription: 'Azure subscription 1(7cba8aec-c20e-4615-bc2d-156398b046ea)'
+        azureResourceGroup: '$(resourceGroup)'
+        kubernetesCluster: '$(aksName)'
+        useClusterAdmin: true
+        namespace: 'default'
+        command: 'upgrade'
+        chartType: 'FilePath'
+        chartPath: '$(Build.SourcesDirectory)/inventorymode'
+        releaseName: 'inventorymode'
+        overrideValues: >
+          api.image.repository=$(containerRegistry)/$(apiImageRepository),
+          api.image.tag=$(tag),
+          worker.image.repository=$(containerRegistry)/$(workerImageRepository),
+          worker.image.tag=$(tag)
