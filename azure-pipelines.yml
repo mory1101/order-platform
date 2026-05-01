@@ -85,7 +85,7 @@ stages:
         helmVersionToInstall: 'latest'
 
     - task: HelmDeploy@1
-      displayName: Helm upgrade inventorymode
+      displayName: Helm upgrade --install inventorymode
       inputs:
         connectionType: 'Azure Resource Manager'
         azureSubscription: 'Azure subscription 1(7cba8aec-c20e-4615-bc2d-156398b046ea)'
