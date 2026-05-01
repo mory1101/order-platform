@@ -94,7 +94,7 @@ stages:
         useClusterAdmin: true
         namespace: 'default'
         command: 'upgrade'
-        chartType: 'FilePath'
+        chartType: 'Name'
         chartName: '$(Build.SourcesDirectory)/inventorymode'
         releaseName: 'inventorymode'
         overrideValues: 'api.image.repository=$(containerRegistry)/$(apiImageRepository),api.image.tag=$(tag), worker.image.repository=$(containerRegistry)/$(workerImageRepository), worker.image.tag=$(tag)'
