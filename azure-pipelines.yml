@@ -93,9 +93,9 @@ stages:
         kubernetesCluster: 'myAKSCluster'
         useClusterAdmin: true
         namespace: 'default'
-        command: 'install'
+        command: 'upgrade'
         chartType: 'FilePath'
         chartPath: '$(Build.SourcesDirectory)/inventorymode'
         releaseName: 'inventorymode'
         overrideValues: 'api.image.repository=$(containerRegistry)/$(apiImageRepository),api.image.tag=$(tag), worker.image.repository=$(containerRegistry)/$(workerImageRepository), worker.image.tag=$(tag)'
-        arguments: 'upgrade'
+        
