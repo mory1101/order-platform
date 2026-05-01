@@ -84,18 +84,22 @@ stages:
       inputs:
         helmVersionToInstall: 'latest'
 
-    - task:  HelmDeploy@1
-      displayName:  Deploy Helm Chart
+    - task: AzureCLI@2
+      displayName: Helm upgrade inventorymode
       inputs:
-        connectionType: 'Azure Resource Manager'
         azureSubscription: 'Azure subscription 1(7cba8aec-c20e-4615-bc2d-156398b046ea)'
-        azureResourceGroup: 'myResourceGroup'
-        kubernetesCluster: 'myAKSCluster'
-        useClusterAdmin: true
-        namespace: 'default'
-        command: 'upgrade'
-        chartType: 'Name'
-        chartName: '$(Build.SourcesDirectory)/inventorymode'
-        releaseName: 'inventorymode'
-        overrideValues: 'api.image.repository=$(containerRegistry)/$(apiImageRepository),api.image.tag=$(tag), worker.image.repository=$(containerRegistry)/$(workerImageRepository), worker.image.tag=$(tag)'
-        
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          az aks get-credentials \
+            --resource-group $(resourceGroup) \
+            --name $(aksName) \
+            --overwrite-existing
+
+          helm upgrade --install inventorymode "$(Build.SourcesDirectory)/inventorymode" \
+            --namespace default \
+            --set api.image.repository="$(containerRegistry)/$(apiImageRepository)" \
+            --set api.image.tag="$(tag)" \
+            --set worker.image.repository="$(containerRegistry)/$(workerImageRepository)" \
+            --set worker.image.tag="$(tag)" \
+            --wait
