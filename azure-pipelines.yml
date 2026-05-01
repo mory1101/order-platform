@@ -84,21 +84,18 @@ stages:
       inputs:
         helmVersionToInstall: 'latest'
 
-    - task: HelmDeploy@1
-      displayName: Helm upgrade --install inventorymode
+    - task:  HelmDeploy@1
+      displayName:  Deploy Helm Chart
       inputs:
         connectionType: 'Azure Resource Manager'
         azureSubscription: 'Azure subscription 1(7cba8aec-c20e-4615-bc2d-156398b046ea)'
-        azureResourceGroup: '$(resourceGroup)'
-        kubernetesCluster: '$(aksName)'
+        azureResourceGroup: 'myResourceGroup'
+        kubernetesCluster: 'myAKSCluster'
         useClusterAdmin: true
         namespace: 'default'
-        command: 'upgrade'
+        command: 'install'
         chartType: 'FilePath'
         chartPath: '$(Build.SourcesDirectory)/inventorymode'
         releaseName: 'inventorymode'
-        overrideValues: >
-          api.image.repository=$(containerRegistry)/$(apiImageRepository),
-          api.image.tag=$(tag),
-          worker.image.repository=$(containerRegistry)/$(workerImageRepository),
-          worker.image.tag=$(tag)
+        overrideValues: 'api.image.repository=$(containerRegistry)/$(apiImageRepository),api.image.tag=$(tag), worker.image.repository=$(containerRegistry)/$(workerImageRepository), worker.image.tag=$(tag)'
+        arguments: 'upgrade'
