@@ -228,7 +228,7 @@ readinessProbe:
 autoscaling:
   enabled: false
   minReplicas: 1
-  maxReplicas: 100
+  maxReplicas: 101
   targetCPUUtilizationPercentage: 80
   # targetMemoryUtilizationPercentage: 80
 
