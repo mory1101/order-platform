@@ -78,6 +78,10 @@ stages:
     pool:
       vmImage: $(vmImageName)
     steps:
+
+    - task: CmdLine@2
+      inputs:
+        script: 'echo Started the build stage'
     - task: Docker@2
       displayName: Build and push API image
       
@@ -111,11 +115,14 @@ stages:
   dependsOn: 
     - Build
     - DetectChanges
-  condition:  |
-   or(
-      eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true'),
-      eq(stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'], 'true'),
-      eq(stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged'], 'true')
+  condition: |
+    and(
+      succeeded(),
+      or(
+        eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true'),
+        eq(stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'], 'true'),
+        eq(stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged'], 'true')
+      )
     )
   jobs:
   - job: Deploy
