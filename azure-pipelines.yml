@@ -1,11 +1,19 @@
 trigger:
-- main
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - services/order-api/*
+      - services/order-worker/*
+      - inventorymode/*
 
 resources:
 - repo: self
 
 variables:
   dockerRegistryServiceConnection: '71372df5-200b-4662-99d6-b240876fb7a7'
+  azureSubscription: 'Azure subscription 1(7cba8aec-c20e-4615-bc2d-156398b046ea)'
 
   apiImageRepository: 'order-api'
   workerImageRepository: 'order-worker'
@@ -69,22 +77,26 @@ stages:
       displayName: Detect changed folders
 
 - stage: Build
-  dependsOn: DetectChanges
   displayName: Build and push stage
+  dependsOn: DetectChanges
+  condition: succeeded()
   jobs:
-  - job: BuildApi
-    condition: eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true')
-    displayName: BuildApi
+  - job: BuildMarker
+    displayName: Build stage marker
     pool:
       vmImage: $(vmImageName)
     steps:
+    - bash: echo "Build stage evaluated."
 
-    - task: CmdLine@2
-      inputs:
-        script: 'echo Started the build stage'
+  - job: BuildApi
+    displayName: Build API
+    dependsOn: BuildMarker
+    condition: eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true')
+    pool:
+      vmImage: $(vmImageName)
+    steps:
     - task: Docker@2
       displayName: Build and push API image
-      
       inputs:
         command: buildAndPush
         repository: $(apiImageRepository)
@@ -92,16 +104,16 @@ stages:
         containerRegistry: $(dockerRegistryServiceConnection)
         tags: |
           $(tag)
-  
+
   - job: BuildWorker
-    condition:  eq(stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'], 'true')
-    displayName: BuildWorker
+    displayName: Build Worker
+    dependsOn: BuildMarker
+    condition: eq(stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'], 'true')
     pool:
       vmImage: $(vmImageName)
     steps:
-
     - task: Docker@2
-      displayName: Build and push Worker image      
+      displayName: Build and push Worker image
       inputs:
         command: buildAndPush
         repository: $(workerImageRepository)
@@ -112,9 +124,9 @@ stages:
 
 - stage: Deploy
   displayName: Deploy to AKS
-  dependsOn: 
-    - Build
+  dependsOn:
     - DetectChanges
+    - Build
   condition: |
     and(
       succeeded(),
@@ -133,7 +145,7 @@ stages:
     - task: AzureCLI@2
       displayName: Grant kubelet ACR pull access
       inputs:
-        azureSubscription: 'Azure subscription 1(7cba8aec-c20e-4615-bc2d-156398b046ea)'
+        azureSubscription: $(azureSubscription)
         scriptType: bash
         scriptLocation: inlineScript
         inlineScript: |
@@ -144,12 +156,10 @@ stages:
             -o tsv)
 
           az role assignment create \
-            --assignee-object-id $KUBELET_OBJECT_ID \
+            --assignee-object-id "$KUBELET_OBJECT_ID" \
             --assignee-principal-type ServicePrincipal \
             --role "Container Registry Repository Reader" \
             --scope "$(ACR_ID)" || true
-          
-         
 
     - task: HelmInstaller@1
       displayName: Install Helm
@@ -159,7 +169,7 @@ stages:
     - task: AzureCLI@2
       displayName: Helm upgrade inventorymode
       inputs:
-        azureSubscription: 'Azure subscription 1(7cba8aec-c20e-4615-bc2d-156398b046ea)'
+        azureSubscription: $(azureSubscription)
         scriptType: bash
         scriptLocation: inlineScript
         inlineScript: |
