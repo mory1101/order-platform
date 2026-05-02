@@ -111,7 +111,8 @@ stages:
   dependsOn: 
     - Build
     - DetectChanges
-  condition:   or(
+  condition:  |
+   or(
       eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true'),
       eq(stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'], 'true'),
       eq(stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged'], 'true')
