@@ -78,6 +78,12 @@ stages:
             --assignee-principal-type ServicePrincipal \
             --role "Container Registry Repository Reader" \
             --scope "$(ACR_ID)" || true
+          
+          az role assignment list \
+              --assignee $KUBELET_ID \
+              --scope "$ACR_ID" \
+              --query "[].roleDefinitionName" \
+               -o table
 
     - task: HelmInstaller@1
       displayName: Install Helm
