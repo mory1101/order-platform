@@ -72,14 +72,15 @@ stages:
   dependsOn: DetectChanges
   displayName: Build and push stage
   jobs:
-  - job: Build
-    displayName: Build
+  - job: BuildApi
+    condition: eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true')
+    displayName: BuildApi
     pool:
       vmImage: $(vmImageName)
     steps:
     - task: Docker@2
       displayName: Build and push API image
-      condition: eq(dependencies.DetectChanges.outputs['Detect.detect.apiChanged'], 'true')
+      
       inputs:
         command: buildAndPush
         repository: $(apiImageRepository)
@@ -87,10 +88,16 @@ stages:
         containerRegistry: $(dockerRegistryServiceConnection)
         tags: |
           $(tag)
+  
+  - job: BuildWorker
+    condition:  eq(stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'], 'true')
+    displayName: BuildWorker
+    pool:
+      vmImage: $(vmImageName)
+    steps:
 
     - task: Docker@2
-      displayName: Build and push Worker image
-      condition: eq(dependencies.DetectChanges.outputs['Detect.detect.workerChanged'], 'true')
+      displayName: Build and push Worker image      
       inputs:
         command: buildAndPush
         repository: $(workerImageRepository)
@@ -102,7 +109,7 @@ stages:
 - stage: Deploy
   displayName: Deploy to AKS
   dependsOn: Build
-  condition: eq(dependencies.DetectChanges.outputs['Detect.detect.chartChanged'], 'true')
+  condition: eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true')
   jobs:
   - job: Deploy
     displayName: Deploy
