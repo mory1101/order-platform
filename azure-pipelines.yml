@@ -108,8 +108,14 @@ stages:
 
 - stage: Deploy
   displayName: Deploy to AKS
-  dependsOn: Build
-  condition: eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true')
+  dependsOn: 
+    - Build
+    - DetectChanges
+  condition:   or(
+      eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true'),
+      eq(stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'], 'true'),
+      eq(stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged'], 'true')
+    )
   jobs:
   - job: Deploy
     displayName: Deploy
