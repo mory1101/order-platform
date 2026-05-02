@@ -1,0 +1,163 @@
+trigger:
+- main
+
+resources:
+- repo: self
+
+variables:
+  dockerRegistryServiceConnection: '71372df5-200b-4662-99d6-b240876fb7a7'
+
+  apiImageRepository: 'order-api'
+  workerImageRepository: 'order-worker'
+  containerRegistry: 'ademoyero-e0ephhapgphrh3av.azurecr.io'
+
+  apiDockerfilePath: '$(Build.SourcesDirectory)/services/order-api/Dockerfile'
+  workerDockerfilePath: '$(Build.SourcesDirectory)/services/order-worker/Dockerfile'
+
+  tag: '$(Build.BuildId)'
+
+  resourceGroup: 'myResourceGroup'
+  aksName: 'myAKSCluster'
+  ACR_ID: '/subscriptions/7cba8aec-c20e-4615-bc2d-156398b046ea/resourceGroups/service/providers/Microsoft.ContainerRegistry/registries/ademoyero'
+
+  vmImageName: 'ubuntu-latest'
+
+stages:
+- stage: DetectChanges
+  displayName: Detect changed services
+  jobs:
+  - job: Detect
+    displayName: Detect changed paths
+    pool:
+      vmImage: $(vmImageName)
+    steps:
+    - checkout: self
+      fetchDepth: 0
+
+    - bash: |
+        echo "Checking changed files..."
+
+        git diff --name-only HEAD~1 HEAD > changed_files.txt
+
+        echo "Changed files:"
+        cat changed_files.txt
+
+        if grep -q "^services/order-api/" changed_files.txt; then
+          echo "API changed"
+          echo "##vso[task.setvariable variable=apiChanged;isOutput=true]true"
+        else
+          echo "API not changed"
+          echo "##vso[task.setvariable variable=apiChanged;isOutput=true]false"
+        fi
+
+        if grep -q "^services/order-worker/" changed_files.txt; then
+          echo "Worker changed"
+          echo "##vso[task.setvariable variable=workerChanged;isOutput=true]true"
+        else
+          echo "Worker not changed"
+          echo "##vso[task.setvariable variable=workerChanged;isOutput=true]false"
+        fi
+
+        if grep -q "^inventorymode/" changed_files.txt; then
+          echo "Helm chart changed"
+          echo "##vso[task.setvariable variable=chartChanged;isOutput=true]true"
+        else
+          echo "Helm chart not changed"
+          echo "##vso[task.setvariable variable=chartChanged;isOutput=true]false"
+        fi
+      name: detect
+      displayName: Detect changed folders
+
+- stage: Build
+  dependsOn: DetectChanges
+  displayName: Build and push stage
+  jobs:
+  - job: BuildApi
+    condition: eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true')
+    displayName: BuildApi
+    pool:
+      vmImage: $(vmImageName)
+    steps:
+    - task: Docker@2
+      displayName: Build and push API image
+      
+      inputs:
+        command: buildAndPush
+        repository: $(apiImageRepository)
+        dockerfile: $(apiDockerfilePath)
+        containerRegistry: $(dockerRegistryServiceConnection)
+        tags: |
+          $(tag)
+  
+  - job: BuildWorker
+    condition:  eq(stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'], 'true')
+    displayName: BuildWorker
+    pool:
+      vmImage: $(vmImageName)
+    steps:
+
+    - task: Docker@2
+      displayName: Build and push Worker image      
+      inputs:
+        command: buildAndPush
+        repository: $(workerImageRepository)
+        dockerfile: $(workerDockerfilePath)
+        containerRegistry: $(dockerRegistryServiceConnection)
+        tags: |
+          $(tag)
+
+- stage: Deploy
+  displayName: Deploy to AKS
+  dependsOn: Build
+  condition: eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true')
+  jobs:
+  - job: Deploy
+    displayName: Deploy
+    pool:
+      vmImage: $(vmImageName)
+    steps:
+    - task: AzureCLI@2
+      displayName: Grant kubelet ACR pull access
+      inputs:
+        azureSubscription: 'Azure subscription 1(7cba8aec-c20e-4615-bc2d-156398b046ea)'
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          KUBELET_OBJECT_ID=$(az aks show \
+            --resource-group $(resourceGroup) \
+            --name $(aksName) \
+            --query identityProfile.kubeletidentity.objectId \
+            -o tsv)
+
+          az role assignment create \
+            --assignee-object-id $KUBELET_OBJECT_ID \
+            --assignee-principal-type ServicePrincipal \
+            --role "Container Registry Repository Reader" \
+            --scope "$(ACR_ID)" || true
+          
+         
+
+    - task: HelmInstaller@1
+      displayName: Install Helm
+      inputs:
+        helmVersionToInstall: 'latest'
+
+    - task: AzureCLI@2
+      displayName: Helm upgrade inventorymode
+      inputs:
+        azureSubscription: 'Azure subscription 1(7cba8aec-c20e-4615-bc2d-156398b046ea)'
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          az aks get-credentials \
+            --resource-group $(resourceGroup) \
+            --name $(aksName) \
+            --overwrite-existing
+
+          helm upgrade --install inventorymode "$(Build.SourcesDirectory)/inventorymode" \
+            --namespace default \
+            --set api.image.repository="$(containerRegistry)/$(apiImageRepository)" \
+            --set api.image.tag="$(tag)" \
+            --set worker.image.repository="$(containerRegistry)/$(workerImageRepository)" \
+            --set worker.image.tag="$(tag)" \
+            --wait
