@@ -23,7 +23,53 @@ variables:
   vmImageName: 'ubuntu-latest'
 
 stages:
+- stage: DetectChanges
+  displayName: Detect changed services
+  jobs:
+  - job: Detect
+    displayName: Detect changed paths
+    pool:
+      vmImage: $(vmImageName)
+    steps:
+    - checkout: self
+      fetchDepth: 0
+
+    - bash: |
+        echo "Checking changed files..."
+
+        git diff --name-only HEAD~1 HEAD > changed_files.txt
+
+        echo "Changed files:"
+        cat changed_files.txt
+
+        if grep -q "^services/order-api/" changed_files.txt; then
+          echo "API changed"
+          echo "##vso[task.setvariable variable=apiChanged;isOutput=true]true"
+        else
+          echo "API not changed"
+          echo "##vso[task.setvariable variable=apiChanged;isOutput=true]false"
+        fi
+
+        if grep -q "^services/order-worker/" changed_files.txt; then
+          echo "Worker changed"
+          echo "##vso[task.setvariable variable=workerChanged;isOutput=true]true"
+        else
+          echo "Worker not changed"
+          echo "##vso[task.setvariable variable=workerChanged;isOutput=true]false"
+        fi
+
+        if grep -q "^inventorymode/" changed_files.txt; then
+          echo "Helm chart changed"
+          echo "##vso[task.setvariable variable=chartChanged;isOutput=true]true"
+        else
+          echo "Helm chart not changed"
+          echo "##vso[task.setvariable variable=chartChanged;isOutput=true]false"
+        fi
+      name: detect
+      displayName: Detect changed folders
+
 - stage: Build
+  dependsOn: DetectChanges
   displayName: Build and push stage
   jobs:
   - job: Build
@@ -33,6 +79,7 @@ stages:
     steps:
     - task: Docker@2
       displayName: Build and push API image
+      condition: eq(dependencies.DetectChanges.outputs['Detect.detect.apiChanged'], 'true')
       inputs:
         command: buildAndPush
         repository: $(apiImageRepository)
@@ -43,6 +90,7 @@ stages:
 
     - task: Docker@2
       displayName: Build and push Worker image
+      condition: eq(dependencies.DetectChanges.outputs['Detect.detect.workerChanged'], 'true')
       inputs:
         command: buildAndPush
         repository: $(workerImageRepository)
@@ -54,6 +102,7 @@ stages:
 - stage: Deploy
   displayName: Deploy to AKS
   dependsOn: Build
+  condition: eq(dependencies.DetectChanges.outputs['Detect.detect.chartChanged'], 'true')
   jobs:
   - job: Deploy
     displayName: Deploy
