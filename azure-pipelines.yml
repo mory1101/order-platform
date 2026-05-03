@@ -87,6 +87,7 @@ stages:
       vmImage: $(vmImageName)
     steps:
     - bash: echo "Build stage evaluated."
+            echo " value of chartChaged is $(stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged'])"
 
   - job: BuildApi
     displayName: Build API
