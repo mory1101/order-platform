@@ -35,7 +35,7 @@ api:
   autoscaling:
     enabled: false
     minReplicas: 1
-    maxReplicas: 102
+    maxReplicas: 103
     targetCPUUtilizationPercentage: 80                           
 
 
