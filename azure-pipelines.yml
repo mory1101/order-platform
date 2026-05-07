@@ -131,6 +131,10 @@ stages:
   dependsOn:
     - DetectChanges
     - Build
+  variables:
+    apiChanged : stageDependencies.DetectChanges.outputs['Detect.detect.apiChanged']
+    workerChanged : stageDependencies.DetectChanges.outputs['Detect.detect.workerChanged']
+    Changed : stageDependencies.DetectChanges.outputs['Detect.detect.chartChanged']
   condition: |
     and(
       not(failed()),
@@ -181,14 +185,38 @@ stages:
         scriptLocation: inlineScript
         inlineScript: |
           az aks get-credentials \
-            --resource-group $(resourceGroup) \
-            --name $(aksName) \
-            --overwrite-existing
+          --resource-group "$(resourceGroup)" \
+          --name "$(aksName)" \
+          --overwrite-existing
+
+          echo "apiChanged: $(apiChanged)"
+          echo "workerChanged: $(workerChanged)"
+          echo "chartChanged: $(chartChanged)"
+
+          CURRENT_API_TAG=$(kubectl get deploy inventorymode-app \
+            -o jsonpath='{.spec.template.spec.containers[0].image}' | awk -F: '{print $2}')
+
+          CURRENT_WORKER_TAG=$(kubectl get deploy inventorymode-worker \
+            -o jsonpath='{.spec.template.spec.containers[0].image}' | awk -F: '{print $2}')
+
+          API_TAG="$CURRENT_API_TAG"
+          WORKER_TAG="$CURRENT_WORKER_TAG"
+
+          if [ "$(apiChanged)" = "true" ]; then
+            API_TAG="$(tag)"
+          fi
+
+          if [ "$(workerChanged)" = "true" ]; then
+            WORKER_TAG="$(tag)"
+          fi
+
+          echo "Final API tag: $API_TAG"
+          echo "Final Worker tag: $WORKER_TAG"
 
           helm upgrade --install inventorymode "$(Build.SourcesDirectory)/inventorymode" \
             --namespace default \
             --set api.image.repository="$(containerRegistry)/$(apiImageRepository)" \
-            --set api.image.tag="$(tag)" \
+            --set api.image.tag="$API_TAG" \
             --set worker.image.repository="$(containerRegistry)/$(workerImageRepository)" \
-            --set worker.image.tag="$(tag)" \
+            --set worker.image.tag="$WORKER_TAG" \
             --wait
