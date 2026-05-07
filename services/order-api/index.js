@@ -129,7 +129,7 @@ app.get("/orders/:id", async (req, res) => {
     console.error("GET /orders/:id failed:", error.message);
 
     res.status(500).json({
-      message: "Failed to fetch order"
+      message: "Failed to fetch order, please try again"
     });
   }
 });
