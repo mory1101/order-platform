@@ -131,6 +131,16 @@ stages:
   dependsOn:
     - DetectChanges
     - Build
+  condition: |
+    and(
+      not(failed()),
+      not(canceled()),
+      or(
+        eq(dependencies.DetectChanges.outputs['Detect.detect.apiChanged'], 'true'),
+        eq(dependencies.DetectChanges.outputs['Detect.detect.workerChanged'], 'true'),
+        eq(dependencies.DetectChanges.outputs['Detect.detect.chartChanged'], 'true')
+      )
+    )
   
     
   jobs:
