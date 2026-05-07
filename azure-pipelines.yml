@@ -79,6 +79,9 @@ stages:
 - stage: Build
   displayName: Build and push stage
   dependsOn: DetectChanges
+  variables:    
+    chartChanged: $[ stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged'] ]
+
   condition: succeeded()
   jobs:
   - job: BuildMarker
@@ -87,7 +90,7 @@ stages:
       vmImage: $(vmImageName)
     steps:
     - bash: echo "Build stage evaluated."
-            echo " value of chartChaged is $(stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged'])"
+            echo " value of chartChaged is $(chartChanged)"
 
   - job: BuildApi
     displayName: Build API
