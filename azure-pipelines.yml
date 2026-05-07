@@ -132,9 +132,9 @@ stages:
     - DetectChanges
     - Build
   variables:
-    apiChanged : stageDependencies.DetectChanges.Detect.outputs['chart.apiChanged']
-    workerChanged : stageDependencies.DetectChanges.Detect.outputs['chart.apiChanged']
-    Changed : stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged']
+    apiChanged : $ [stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'] ]
+    workerChanged : $ [stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'] ]
+    Changed : $ [stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged'] ]
   condition: |
     and(
       not(failed()),
