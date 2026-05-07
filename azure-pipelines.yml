@@ -131,8 +131,7 @@ stages:
   dependsOn:
     - DetectChanges
     - Build
-  condition: |
-    and(not(canceled()),eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true'))
+  
     
   jobs:
   - job: Deploy
