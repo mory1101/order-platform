@@ -133,7 +133,8 @@ stages:
     - Build
   condition: |
     and(
-      succeeded(),
+      not(failed()),
+      not(canceled()),
       or(
         eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true'),
         eq(stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'], 'true'),
