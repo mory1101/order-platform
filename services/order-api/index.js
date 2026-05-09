@@ -16,7 +16,7 @@ const port = 3000;
 app.use(express.json());
 
 app.get("/", (req, res) => {
-  res.send("Order API is running");
+  res.send("Order API is running now ");
 });
 
 app.post("/orders", async (req, res) => {

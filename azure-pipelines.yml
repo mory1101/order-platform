@@ -1,11 +1,19 @@
 trigger:
-- main
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - services/order-api/*
+      - services/order-worker/*
+      - inventorymode/*
 
 resources:
 - repo: self
 
 variables:
   dockerRegistryServiceConnection: '71372df5-200b-4662-99d6-b240876fb7a7'
+  azureSubscription: 'Azure subscription 1(7cba8aec-c20e-4615-bc2d-156398b046ea)'
 
   apiImageRepository: 'order-api'
   workerImageRepository: 'order-worker'
@@ -17,7 +25,7 @@ variables:
   tag: '$(Build.BuildId)'
 
   resourceGroup: 'myResourceGroup'
-  aksName: 'myAKSCluster'
+  aksName: 'myAKSClusters'
   ACR_ID: '/subscriptions/7cba8aec-c20e-4615-bc2d-156398b046ea/resourceGroups/service/providers/Microsoft.ContainerRegistry/registries/ademoyero'
 
   vmImageName: 'ubuntu-latest'
@@ -69,18 +77,30 @@ stages:
       displayName: Detect changed folders
 
 - stage: Build
-  dependsOn: DetectChanges
   displayName: Build and push stage
+  dependsOn: DetectChanges
+  variables:    
+    chartChanged: $[ stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged'] ]
+
+  condition: succeeded()
   jobs:
+  - job: BuildMarker
+    displayName: Build stage marker
+    pool:
+      vmImage: $(vmImageName)
+    steps:
+    - bash: echo "Build stage evaluated."
+            echo " value of chartChaged is $(chartChanged)"
+
   - job: BuildApi
+    displayName: Build API
+    dependsOn: BuildMarker
     condition: eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true')
-    displayName: BuildApi
     pool:
       vmImage: $(vmImageName)
     steps:
     - task: Docker@2
       displayName: Build and push API image
-      
       inputs:
         command: buildAndPush
         repository: $(apiImageRepository)
@@ -88,16 +108,16 @@ stages:
         containerRegistry: $(dockerRegistryServiceConnection)
         tags: |
           $(tag)
-  
+
   - job: BuildWorker
-    condition:  eq(stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'], 'true')
-    displayName: BuildWorker
+    displayName: Build Worker
+    dependsOn: BuildMarker
+    condition: eq(stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'], 'true')
     pool:
       vmImage: $(vmImageName)
     steps:
-
     - task: Docker@2
-      displayName: Build and push Worker image      
+      displayName: Build and push Worker image
       inputs:
         command: buildAndPush
         repository: $(workerImageRepository)
@@ -108,15 +128,25 @@ stages:
 
 - stage: Deploy
   displayName: Deploy to AKS
-  dependsOn: 
-    - Build
+  dependsOn:
     - DetectChanges
-  condition:  |
-   or(
-      eq(stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'], 'true'),
-      eq(stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'], 'true'),
-      eq(stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged'], 'true')
+    - Build
+  variables:
+    apiChanged : $ [stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'] ]
+    workerChanged : $ [stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'] ]
+    Changed : $ [stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged'] ]
+  condition: |
+    and(
+      not(failed()),
+      not(canceled()),
+      or(
+        eq(dependencies.DetectChanges.outputs['Detect.detect.apiChanged'], 'true'),
+        eq(dependencies.DetectChanges.outputs['Detect.detect.workerChanged'], 'true'),
+        eq(dependencies.DetectChanges.outputs['Detect.detect.chartChanged'], 'true')
+      )
     )
+  
+    
   jobs:
   - job: Deploy
     displayName: Deploy
@@ -126,7 +156,7 @@ stages:
     - task: AzureCLI@2
       displayName: Grant kubelet ACR pull access
       inputs:
-        azureSubscription: 'Azure subscription 1(7cba8aec-c20e-4615-bc2d-156398b046ea)'
+        azureSubscription: $(azureSubscription)
         scriptType: bash
         scriptLocation: inlineScript
         inlineScript: |
@@ -137,12 +167,10 @@ stages:
             -o tsv)
 
           az role assignment create \
-            --assignee-object-id $KUBELET_OBJECT_ID \
+            --assignee-object-id "$KUBELET_OBJECT_ID" \
             --assignee-principal-type ServicePrincipal \
             --role "Container Registry Repository Reader" \
             --scope "$(ACR_ID)" || true
-          
-         
 
     - task: HelmInstaller@1
       displayName: Install Helm
@@ -152,19 +180,43 @@ stages:
     - task: AzureCLI@2
       displayName: Helm upgrade inventorymode
       inputs:
-        azureSubscription: 'Azure subscription 1(7cba8aec-c20e-4615-bc2d-156398b046ea)'
+        azureSubscription: $(azureSubscription)
         scriptType: bash
         scriptLocation: inlineScript
         inlineScript: |
           az aks get-credentials \
-            --resource-group $(resourceGroup) \
-            --name $(aksName) \
-            --overwrite-existing
+          --resource-group "$(resourceGroup)" \
+          --name "$(aksName)" \
+          --overwrite-existing
+
+          echo "apiChanged: $(apiChanged)"
+          echo "workerChanged: $(workerChanged)"
+          echo "chartChanged: $(chartChanged)"
+
+          CURRENT_API_TAG=$(kubectl get deploy inventorymode-app \
+            -o jsonpath='{.spec.template.spec.containers[0].image}' | awk -F: '{print $2}')
+
+          CURRENT_WORKER_TAG=$(kubectl get deploy inventorymode-worker \
+            -o jsonpath='{.spec.template.spec.containers[0].image}' | awk -F: '{print $2}')
+
+          API_TAG="$CURRENT_API_TAG"
+          WORKER_TAG="$CURRENT_WORKER_TAG"
+
+          if [ "$(apiChanged)" = "true" ]; then
+            API_TAG="$(tag)"
+          fi
+
+          if [ "$(workerChanged)" = "true" ]; then
+            WORKER_TAG="$(tag)"
+          fi
+
+          echo "Final API tag: $API_TAG"
+          echo "Final Worker tag: $WORKER_TAG"
 
           helm upgrade --install inventorymode "$(Build.SourcesDirectory)/inventorymode" \
             --namespace default \
             --set api.image.repository="$(containerRegistry)/$(apiImageRepository)" \
-            --set api.image.tag="$(tag)" \
+            --set api.image.tag="$API_TAG" \
             --set worker.image.repository="$(containerRegistry)/$(workerImageRepository)" \
-            --set worker.image.tag="$(tag)" \
+            --set worker.image.tag="$WORKER_TAG" \
             --wait
