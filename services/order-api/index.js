@@ -84,7 +84,7 @@ app.post("/orders", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("POST /orders failed:", error.message);
+    console.error("POST /orders failed!:", error.message);
 
     if (pool && id) {
       try {
