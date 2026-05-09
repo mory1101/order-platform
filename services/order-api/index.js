@@ -106,7 +106,7 @@ app.post("/orders", async (req, res) => {
     }
 
     res.status(500).json({
-      message: "Failed to create and queue order",
+      message: "Failed to create and queue orders",
       error: error.message,
       code: error.code
     });
