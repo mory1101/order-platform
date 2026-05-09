@@ -177,19 +177,19 @@ stages:
           echo "chartChanged: $(chartChanged)"
 
           CURRENT_API_TAG=$(kubectl get deploy inventorymode-app \
-            -o jsonpath='{.spec.template.spec.containers[0].image}' | awk -F: '{print $2}')
+             -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null | awk -F: '{print $2}')
 
           CURRENT_WORKER_TAG=$(kubectl get deploy inventorymode-worker \
-            -o jsonpath='{.spec.template.spec.containers[0].image}' | awk -F: '{print $2}')
+            -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null | awk -F: '{print $2}')
 
           API_TAG="$CURRENT_API_TAG"
           WORKER_TAG="$CURRENT_WORKER_TAG"
 
-          if [ "$(apiChanged)" = "true" ]; then
+          if [ "$(apiChanged)" = "true" ] || [ -z "$API_TAG" ]; then
             API_TAG="$(tag)"
           fi
 
-          if [ "$(workerChanged)" = "true" ]; then
+          if [ "$(workerChanged)" = "true" ] || [ -z "$WORKER_TAG" ]; then
             WORKER_TAG="$(tag)"
           fi
 
