@@ -150,7 +150,7 @@ app.get("/readyz", async (req, res) => {
     const pool = await getPool();
     await pool.request().query("SELECT 1");
 
-    console.log("Readiness check passed!!");
+    console.log("Readiness check passed");
     res.status(200).send("READY");
   } catch (err) {
     console.error("Readiness check failed:", err.message);
