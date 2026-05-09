@@ -54,7 +54,7 @@ async function startWorker() {
           `);
 
         if (existingOrderResult.recordset.length === 0) {
-          console.log(`[${correlationId}] Order ${orderId} not found in database`);
+          console.log(`[${correlationId}] Order ${orderId} not found in database!`);
           return;
         }
 

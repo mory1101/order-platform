@@ -132,9 +132,9 @@ stages:
     - DetectChanges
     - Build
   variables:
-    apiChanged : $ [stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'] ]
-    workerChanged : $ [stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'] ]
-    Changed : $ [stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged'] ]
+    apiChanged: $[ stageDependencies.DetectChanges.Detect.outputs['detect.apiChanged'] ]
+    workerChanged: $[ stageDependencies.DetectChanges.Detect.outputs['detect.workerChanged'] ]
+    chartChanged: $[ stageDependencies.DetectChanges.Detect.outputs['detect.chartChanged'] ]
   condition: |
     and(
       not(failed()),
@@ -153,24 +153,7 @@ stages:
     pool:
       vmImage: $(vmImageName)
     steps:
-    - task: AzureCLI@2
-      displayName: Grant kubelet ACR pull access
-      inputs:
-        azureSubscription: $(azureSubscription)
-        scriptType: bash
-        scriptLocation: inlineScript
-        inlineScript: |
-          KUBELET_OBJECT_ID=$(az aks show \
-            --resource-group $(resourceGroup) \
-            --name $(aksName) \
-            --query identityProfile.kubeletidentity.objectId \
-            -o tsv)
-
-          az role assignment create \
-            --assignee-object-id "$KUBELET_OBJECT_ID" \
-            --assignee-principal-type ServicePrincipal \
-            --role "Container Registry Repository Reader" \
-            --scope "$(ACR_ID)" || true
+    
 
     - task: HelmInstaller@1
       displayName: Install Helm
@@ -194,19 +177,22 @@ stages:
           echo "chartChanged: $(chartChanged)"
 
           CURRENT_API_TAG=$(kubectl get deploy inventorymode-app \
-            -o jsonpath='{.spec.template.spec.containers[0].image}' | awk -F: '{print $2}')
+             -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null | awk -F: '{print $2}')
 
           CURRENT_WORKER_TAG=$(kubectl get deploy inventorymode-worker \
-            -o jsonpath='{.spec.template.spec.containers[0].image}' | awk -F: '{print $2}')
+            -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null | awk -F: '{print $2}')
 
           API_TAG="$CURRENT_API_TAG"
           WORKER_TAG="$CURRENT_WORKER_TAG"
 
-          if [ "$(apiChanged)" = "true" ]; then
+          echo "Before Changes API tag: $API_TAG"
+          echo "Before Changes Worker tag: $WORKER_TAG"
+
+          if [ "$(apiChanged)" = "true" ] || [ -z "$API_TAG" ]; then
             API_TAG="$(tag)"
           fi
 
-          if [ "$(workerChanged)" = "true" ]; then
+          if [ "$(workerChanged)" = "true" ] || [ -z "$WORKER_TAG" ]; then
             WORKER_TAG="$(tag)"
           fi
 
