@@ -35,6 +35,14 @@ async function startWorker() {
         console.log("Received message:", message.body);
 
         const orderId = message.body.orderId;
+        const correlationId = message.correlationId || message.body?.correlationId;
+
+        console.log(`[${correlationId}] Worker received order ${message.body.id}`);
+
+        if (message.body.product === "fail-test") {
+            throw new Error("Intentional failure");
+            }
+
         const pool = await getPool();
 
         const existingOrderResult = await pool.request()
@@ -46,7 +54,7 @@ async function startWorker() {
           `);
 
         if (existingOrderResult.recordset.length === 0) {
-          console.log(`Order ${orderId} not found in database`);
+          console.log(`[${correlationId}] Order ${orderId} not found in database`);
           return;
         }
 
@@ -74,7 +82,8 @@ async function startWorker() {
                 processed_at = SYSUTCDATETIME()
             WHERE id = @id
           `);
-
+        
+        console.log(`[${correlationId}] Order ${message.body.id} processed successfully`);
         console.log(`Order ${orderId} marked as COMPLETED`);
       } catch (error) {
         console.error("processMessage failed:", error.message);
@@ -88,6 +97,21 @@ async function startWorker() {
     }
   });
 }
+
+process.on("SIGTERM", async () => {
+  console.log("SIGTERM received. Closing worker gracefully...");
+
+  try {
+    await receiver.close();
+    await sbClient.close();
+
+    console.log("Worker closed cleanly.");
+    process.exit(0);
+  } catch (err) {
+    console.error("Error during shutdown:", err);
+    process.exit(1);
+  }
+});
 
 module.exports = {
   startWorker

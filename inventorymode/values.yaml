@@ -36,7 +36,21 @@ api:
     enabled: false
     minReplicas: 1
     maxReplicas: 100
-    targetCPUUtilizationPercentage: 80                           
+    targetCPUUtilizationPercentage: 80         
+
+  livenessProbe:
+    httpGet:
+      path: /healthz
+      port: 3000
+    initialDelaySeconds: 10
+    periodSeconds: 15     
+
+  readinessProbe:
+    httpGet:
+      path: /readyz
+      port: 3000
+  initialDelaySeconds: 5
+  periodSeconds: 10         
 
 
 

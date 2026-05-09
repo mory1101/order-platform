@@ -1,4 +1,5 @@
 const path = require("path");
+const crypto = require("crypto");
 
 require("dotenv").config({
   path: path.resolve(__dirname, "../../.env")
@@ -23,6 +24,9 @@ app.post("/orders", async (req, res) => {
   let id;
   let product;
   let quantity;
+  const correlationId = req.headers["x-correlation-id"] || crypto.randomUUID();
+
+  console.log(`[${correlationId}] Order request received`);
 
   try {
     pool = await getPool();
@@ -47,13 +51,14 @@ app.post("/orders", async (req, res) => {
         VALUES (@id, @product, @quantity, @status)
       `);
 
-    console.log(`Order ${id} inserted with status RECEIVED`);
+    console.log(`[${correlationId}] Order ${id} inserted with status RECEIVED`);
 
     await sendOrderMessage({
       id,
       product,
       quantity,
-      status: "RECEIVED"
+      status: "RECEIVED",
+      correlationId
     });
 
     await pool.request()
@@ -131,6 +136,21 @@ app.get("/orders/:id", async (req, res) => {
     res.status(500).json({
       message: "Failed to fetch order"
     });
+  }
+});
+
+app.get("/healthz", (req, res) => {
+  res.status(200).send("OK");
+});
+
+app.get("/readyz", async (req, res) => {
+  try {
+    const pool = await getPool();
+    await pool.request().query("SELECT 1");
+
+    res.status(200).send("READY");
+  } catch {
+    res.status(500).send("NOT READY");
   }
 });
 

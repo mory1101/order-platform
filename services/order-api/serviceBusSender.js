@@ -24,7 +24,8 @@ async function sendOrderMessage(order) {
       product: order.product,
       quantity: order.quantity,
       status: order.status,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      correlationId: order.correlationId || crypto.randomUUID()
     }
   };
 
