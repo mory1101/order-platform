@@ -145,11 +145,15 @@ app.get("/healthz", (req, res) => {
 
 app.get("/readyz", async (req, res) => {
   try {
+    console.log("Readiness check started");
+
     const pool = await getPool();
     await pool.request().query("SELECT 1");
 
+    console.log("Readiness check passed!!");
     res.status(200).send("READY");
-  } catch {
+  } catch (err) {
+    console.error("Readiness check failed:", err.message);
     res.status(500).send("NOT READY");
   }
 });

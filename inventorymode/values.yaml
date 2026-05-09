@@ -9,7 +9,7 @@ api:
   image:
     repository: ademoyero-e0ephhapgphrh3av.azurecr.io/order-api
     pullPolicy: IfNotPresent
-    tag: "v3"
+    tag: "117"
   imagePullSecrets: []
   serviceAccount:
     create: true
@@ -61,7 +61,7 @@ worker:
   image:
     repository: ademoyero-e0ephhapgphrh3av.azurecr.io/order-worker
     pullPolicy: IfNotPresent
-    tag: "v3"
+    tag: "117"
   imagePullSecrets: []
   serviceAccount:
     create: true
