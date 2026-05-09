@@ -185,6 +185,9 @@ stages:
           API_TAG="$CURRENT_API_TAG"
           WORKER_TAG="$CURRENT_WORKER_TAG"
 
+          echo "Before Changes API tag: $API_TAG"
+          echo "Before Changes Worker tag: $WORKER_TAG"
+
           if [ "$(apiChanged)" = "true" ] || [ -z "$API_TAG" ]; then
             API_TAG="$(tag)"
           fi
