@@ -1,0 +1,25 @@
+
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: inventorymode-kv-provider # needs to be unique per namespace
+spec:
+  provider: azure
+  parameters:
+    usePodIdentity: "false"
+    clientID: a90dff98-27d6-4a82-aa4a-b31765d60ce9 # Setting this to use workload identity
+    keyvaultName: "inventorymode-kv"      # Set to the name of your key vault
+    cloudName: ""                         # [OPTIONAL for Azure] if not provided, the Azure environment defaults to AzurePublicCloud
+    objects:  |
+      array:
+        - |
+          objectName: test-secret            # Set to the name of your secret
+          objectType: secret              # object types: secret, key, or cert
+          objectVersion: ""               # [OPTIONAL] object versions, default to latest if empty        
+
+        - |
+          objectName: APPLICATIONINSIGHTS-CONNECTION-STRING
+          objectType: secret
+          objectVersion: ""               # [OPTIONAL] object versions, default to latest if empty
+          
+    tenantId: "b41ba0ff-cb97-4561-9730-95e647f5a0ba"       # The tenant ID of the key vault

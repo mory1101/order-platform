@@ -1,0 +1,129 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "inventorymode.fullname" . }}-namespace-default-network-policy
+  labels:
+    app: {{ include "inventorymode.name" . }}-namespace-default-network-policy 
+  namespace: default
+spec:
+  podSelector: {}    
+  policyTypes:
+    - Ingress
+    - Egress
+    
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "inventorymode.fullname" . }}-app-curl-test-pod-network-policy
+  labels:
+    app: {{ include "inventorymode.name" . }}-app-curl-test-pod-network-policy
+  namespace: default
+spec:
+  podSelector:
+    matchLabels:
+      app: inventorymode-app
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              role: test-client
+---
+
+# allow-prometheus-to-app-metrics.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-prometheus-to-app-metrics
+  namespace: default
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - inventorymode-app
+          - inventorymode-worker
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+---
+# allow outbound traffic from workers and apps  to core dns 
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-outbound-traffic-from-workers-app-to-core-dns
+  namespace: default
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - inventorymode-app
+          - inventorymode-worker
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP 
+          port: 53  
+
+     # Allow SQL private endpoint
+    - to:
+        - ipBlock:
+            cidr: 10.224.0.5/32
+      ports:
+        - protocol: TCP
+          port: 1433
+
+    # Temporary allow HTTPS for Azure AD token exchange
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      
+
+
+---
+# allow outbound traffic from curl test client to inventorymode app
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "inventorymode.fullname" . }}-curl-test-inventorymode-app-network-policy
+  labels:
+    app: {{ include "inventorymode.name" . }}-curl-test-inventorymode-app-network-policy
+  namespace: default
+spec:
+  podSelector:
+    matchLabels:
+      role: test-client
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: inventorymode-app
+
+
+ 
+   
