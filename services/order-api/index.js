@@ -6,6 +6,69 @@ require("dotenv").config({
 });
 
 
+const fs = require("fs");
+const { useAzureMonitor } = require("@azure/monitor-opentelemetry");
+const { resourceFromAttributes } = require("@opentelemetry/resources");
+const { ATTR_SERVICE_NAME } = require("@opentelemetry/semantic-conventions");
+
+const resource = resourceFromAttributes({
+  [ATTR_SERVICE_NAME]: "order-api"
+});
+
+function getAppInsightsConnectionString() {
+  const mountedPath = "/mnt/secrets-store/APPLICATIONINSIGHTS-CONNECTION-STRING";
+
+  if (fs.existsSync(mountedPath)) {
+    return fs.readFileSync(mountedPath, "utf8").trim();
+  }
+
+  return process.env.APPLICATIONINSIGHTS_CONNECTION_STRING;
+}
+
+const appInsightsConnectionString = getAppInsightsConnectionString();
+
+if (!appInsightsConnectionString) {
+  console.warn("Application Insights connection string not found. Tracing exporter not enabled.");
+} else {
+  useAzureMonitor({
+    azureMonitorExporterOptions: {
+      connectionString: appInsightsConnectionString,
+    },
+    resource: resource,
+  });
+}
+
+
+
+
+
+
+
+const client = require("prom-client");
+
+client.collectDefaultMetrics();
+
+const ordersReceivedTotal = new client.Counter({
+  name: "orders_received_total",
+  help: "Total number of order requests received"
+});
+
+const ordersInsertedTotal = new client.Counter({
+  name: "orders_inserted_total",
+  help: "Total number of orders successfully inserted"
+});
+
+const ordersQueuedTotal = new client.Counter({
+  name: "orders_queued_total",
+  help: "Total number of orders successfully queued"
+});
+
+const ordersFailedTotal = new client.Counter({
+  name: "orders_failed_total",
+  help: "Total number of failed order requests"
+});
+
+
 const express = require("express");
 const { getPool, sql } = require("./db");
 const { sendOrderMessage } = require("./serviceBusSender");
@@ -19,7 +82,13 @@ app.get("/", (req, res) => {
   res.send("Order API is running now ");
 });
 
+app.get("/metrics", async (req, res) => {
+  res.set("Content-Type", client.register.contentType);
+  res.end(await client.register.metrics());
+});
+
 app.post("/orders", async (req, res) => {
+  ordersReceivedTotal.inc();
   let pool;
   let id;
   let product;
@@ -34,24 +103,21 @@ app.post("/orders", async (req, res) => {
     product = req.body.product || "Unknown Product";
     quantity = Number(req.body.quantity || 1);
 
-    const maxIdResult = await pool.request().query(`
-      SELECT ISNULL(MAX(id), 0) AS maxId
-      FROM orders
-    `);
+    const insertResult = await pool.request()
+    .input("product", sql.NVarChar(100), product)
+    .input("quantity", sql.Int, quantity)
+    .input("status", sql.NVarChar(30), "RECEIVED")
+    .query(`
+       INSERT INTO orders (product, quantity, status)
+       OUTPUT INSERTED.id
+        VALUES (@product, @quantity, @status)
+  `  );
 
-    id = maxIdResult.recordset[0].maxId + 1;
-
-    await pool.request()
-      .input("id", sql.Int, id)
-      .input("product", sql.NVarChar(100), product)
-      .input("quantity", sql.Int, quantity)
-      .input("status", sql.NVarChar(30), "RECEIVED")
-      .query(`
-        INSERT INTO orders (id, product, quantity, status)
-        VALUES (@id, @product, @quantity, @status)
-      `);
+    id = insertResult.recordset[0].id;    
+    ordersInsertedTotal.inc();
 
     console.log(`[${correlationId}] Order ${id} inserted with status RECEIVED`);
+    
 
     await sendOrderMessage({
       id,
@@ -71,7 +137,8 @@ app.post("/orders", async (req, res) => {
         WHERE id = @id
       `);
 
-    console.log(`Order ${id} sent to Service Bus and marked as QUEUED`);
+    console.log(`[${correlationId}] Order ${id} sent to Service Bus and marked as QUEUED`);
+    ordersQueuedTotal.inc();
 
     res.status(202).json({
       message: "Order received and queued for processing",
@@ -84,6 +151,8 @@ app.post("/orders", async (req, res) => {
     });
 
   } catch (error) {
+    ordersFailedTotal.inc();
+
     console.error("POST /orders failed!:", error.message);
 
     if (pool && id) {
@@ -99,7 +168,7 @@ app.post("/orders", async (req, res) => {
             WHERE id = @id
           `);
 
-        console.log(`Order ${id} marked as QUEUE_FAILED`);
+        console.log(`[${correlationId}] Order ${id} marked as QUEUE_FAILED`);
       } catch (updateError) {
         console.error("Failed to update order to QUEUE_FAILED:", updateError.message);
       }

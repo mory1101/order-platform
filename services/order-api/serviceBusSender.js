@@ -1,5 +1,7 @@
+const crypto = require("crypto");
 const { DefaultAzureCredential } = require("@azure/identity");
 const { ServiceBusClient } = require("@azure/service-bus");
+const { propagation, context } = require("@opentelemetry/api");
 
 const sbClient = new ServiceBusClient(
   "order-platform-sbs.servicebus.windows.net",
@@ -18,6 +20,8 @@ if (!queueName) {
 const sender = sbClient.createSender(queueName);
 
 async function sendOrderMessage(order) {
+  const correlationId = order.correlationId || crypto.randomUUID();
+
   const message = {
     body: {
       orderId: order.id,
@@ -26,8 +30,12 @@ async function sendOrderMessage(order) {
       status: order.status,
       createdAt: new Date().toISOString(),
       correlationId: order.correlationId || crypto.randomUUID()
+    },
+    applicationProperties: {
+      correlationId
     }
   };
+  propagation.inject(context.active(), message.applicationProperties);
 
   await sender.sendMessages(message);
 }
