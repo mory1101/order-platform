@@ -43,6 +43,10 @@ spec:
           {{- end }}
           image: "{{ .Values.worker.image.repository }}:{{ .Values.worker.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.worker.image.pullPolicy }}   
+          ports:
+            - name: http-worker
+              containerPort: {{ .Values.worker.service.port }}
+              protocol: TCP
           {{- with .Values.env }}
           env:
             {{- toYaml . | nindent 12 }}            
@@ -51,7 +55,7 @@ spec:
                 secretKeyRef:
                   name: {{ include "inventorymode.fullname" $ }}-secret
                   key: DB_SERVER
-            
+                  
           {{- end }}
           {{- with .Values.worker.livenessProbe }}           
           livenessProbe:
@@ -65,10 +69,14 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- with .Values.worker.volumes }}
-          volumes:
+          {{- with .Values.api.volumeMounts }}
+          volumeMounts:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+      {{- with .Values.worker.volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.worker.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

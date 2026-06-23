@@ -29,6 +29,10 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- with .Values.api.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       serviceAccountName: {{ include "inventorymode.serviceAccountName" . }}-serviceaccount
       {{- with .Values.api.podSecurityContext }}
       securityContext:
@@ -54,6 +58,7 @@ spec:
                 secretKeyRef:
                   name: {{ include "inventorymode.fullname" $ }}-secret
                   key: DB_SERVER
+           
            
           {{- end }}
           {{- with .Values.api.livenessProbe }}

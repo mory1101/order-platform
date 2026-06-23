@@ -9,7 +9,7 @@ api:
   image:
     repository: ademoyero-e0ephhapgphrh3av.azurecr.io/order-api
     pullPolicy: IfNotPresent
-    tag: "117"
+    tag: "123"
   imagePullSecrets: []
   serviceAccount:
     create: true
@@ -18,11 +18,23 @@ api:
     name: ""
   podSecurityContext: {}
   securityContext: {}
+  topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector:
+      matchLabels:
+        app: inventorymode-app
 
   service:
     type: ClusterIP
     port: 3000
     targetPort: 3000
+
+    prometheusAnnotations:
+      prometheus.io/scrape: "true"
+      prometheus.io/path: "/metrics"
+      prometheus.io/port: "3000"
 
   ingress:
     enabled: false
@@ -50,7 +62,36 @@ api:
       path: /readyz
       port: 3000
   initialDelaySeconds: 5
-  periodSeconds: 10         
+  periodSeconds: 10       
+
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "128Mi"
+    limits:
+      memory: "256Mi"  
+  
+  volumeMounts:  
+  - name: "kv-secrets"
+    mountPath: "/mnt/secrets-store"
+    readOnly: true
+
+  volumes:
+    - name: "kv-secrets"
+      csi:
+        driver: secrets-store.csi.k8s.io
+        readOnly: true
+        volumeAttributes:
+          secretProviderClass: "inventorymode-kv-provider"
+
+  nodeSelector: 
+    workload: application
+  
+  tolerations:
+    - key: "dedicated"
+      operator: "Equal"
+      value: "application"
+      effect: "NoSchedule"
 
 
 
@@ -61,7 +102,7 @@ worker:
   image:
     repository: ademoyero-e0ephhapgphrh3av.azurecr.io/order-worker
     pullPolicy: IfNotPresent
-    tag: "117"
+    tag: "123"
   imagePullSecrets: []
   serviceAccount:
     create: true
@@ -85,19 +126,59 @@ worker:
     enabled: false
     minReplicas: 1
     maxReplicas: 101
-    targetCPUUtilizationPercentage: 80        
+    targetCPUUtilizationPercentage: 80  
+
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "128Mi"
+    limits:
+      memory: "256Mi"   
+
+  service:
+    type: ClusterIP
+    port: 3001
+    targetPort: 3001
+
+    prometheusAnnotations:
+      prometheus.io/scrape: "true"
+      prometheus.io/path: "/metrics"
+      prometheus.io/port: "3001"   
+  
+  volumeMounts:  
+  - name: "kv-secrets"
+    mountPath: "/mnt/secrets-store"
+    readOnly: true
+
+  volumes:
+    - name: "kv-secrets"
+      csi:
+        driver: secrets-store.csi.k8s.io
+        readOnly: true
+        volumeAttributes:
+          secretProviderClass: "inventorymode-kv-provider"
+  
+  nodeSelector: 
+    workload: application
+  
+  tolerations:
+    - key: "dedicated"
+      operator: "Equal"
+      value: "application"
+      effect: "NoSchedule"
 
 
 env:    
     - name: SERVICE_BUS_QUEUE_NAME
       value: "orders"    
     - name: DB_DATABASE
-      value: "free-sql-db-6962315" 
+      value: "ademoyero" 
     - name: DB_PORT
       value: "1433"       
 
 secrets:  
   DB_SERVER : "ademoyero.database.windows.net"  
+  APPLICATIONINSIGHTS_CONNECTION_STRING: "InstrumentationKey=017ae213-feef-4893-897b-968397556098;IngestionEndpoint=https://canadacentral-1.in.applicationinsights.azure.com/;LiveEndpoint=https://canadacentral.livediagnostics.monitor.azure.com/;ApplicationId=ed6e7b1e-c0c1-496c-99ad-e4309509fbb4"
 
 
                   
