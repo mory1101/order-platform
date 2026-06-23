@@ -1,0 +1,17 @@
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: order-api-priority
+value: 100000
+globalDefault: false
+description: "Priority class for critical user facing pods. Pods with this class are scheduled before lower priority pods."
+
+# Optional: a lower-priority class
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: order-worker-priority
+value: 50000
+globalDefault: false
+description: "Priority class for Medium priority worker pods."

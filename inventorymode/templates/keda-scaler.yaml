@@ -1,0 +1,34 @@
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: servicebus-trigger-auth
+  namespace: default
+spec:
+  podIdentity:
+    provider: azure-workload
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: azure-servicebus-queue-scaledobject
+  namespace: default
+spec:
+  scaleTargetRef:
+    name: inventorymode-worker
+  minReplicaCount: 0
+  maxReplicaCount: 10 
+  pollingInterval: 30 # Optional. Default: 30 seconds
+  cooldownPeriod: 300 # Optional. Default: 300 seconds
+    
+
+  triggers:
+  - type: azure-servicebus
+    metadata:      # Required: queueName OR topicName and subscriptionName
+      queueName: orders    
+      namespace: order-platform-sbs
+      # Optional
+      messageCount: "5" # default 5
+      cloud: AzureGermanCloud # Optional. Default: AzurePublicCloud
+    authenticationRef:
+        name: azure-servicebus-auth # authenticationRef would need either podIdentity or define a connection parameter
+
