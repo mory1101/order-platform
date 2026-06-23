@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "@azure/service-bus": "^7.9.5",
-    "dotenv": "^17.4.2"
+    "dotenv": "^17.4.2",
+    "tracing": "^0.0.0"
   }
 }
